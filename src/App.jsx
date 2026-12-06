@@ -43,48 +43,25 @@ function Reveal({ children, className = '', delay = 0, as: Tag = 'div' }) {
   )
 }
 
-// flowers that drift with scroll + shed petals as you scroll
-const SIDE = Array.from({ length: 16 }, (_, i) => ({
-  e: FLOWERS[i % FLOWERS.length], left: i % 2 ? 100 - (2 + (i * 7) % 11) : 2 + (i * 7) % 11,
-  base: (i * 0.137) % 1, speed: 0.25 + ((i * 13) % 10) / 20, size: 22 + ((i * 11) % 18),
-}))
-
+// petals shed only while the user scrolls (nothing runs when idle)
 function ScrollBloom() {
-  const layer = useRef()
   const [drops, setDrops] = useState([])
   useEffect(() => {
-    const els = [...layer.current.querySelectorAll('[data-i]')]
     let last = scrollY, acc = 0, id = 0
     const onScroll = () => {
-      const y = scrollY, H = innerHeight + 200
-      els.forEach((el, i) => {
-        const f = SIDE[i], t = (((f.base * H - y * f.speed) % H) + H) % H - 100
-        el.style.transform = `translate3d(0, ${t}px, 0) rotate(${y * f.speed * 0.2}deg)`
-      })
-      acc += Math.abs(y - last); last = y
-      if (acc > 120) {
-        acc = 0
-        const n = 1 + (Math.random() > 0.6 ? 1 : 0), mine = id
-        const fresh = Array.from({ length: n }, (_, k) => ({ id: id++, e: FLOWERS[Math.floor(Math.random() * FLOWERS.length)], x: Math.random() * 100, s: 16 + Math.random() * 18, dur: 3.6 + Math.random() * 2, sway: (Math.random() - 0.5) * 120 }))
-        setDrops((d) => [...d.slice(-26), ...fresh])
-        setTimeout(() => setDrops((d) => d.filter((x) => !fresh.includes(x))), 6000)
-      }
+      acc += Math.abs(scrollY - last); last = scrollY
+      if (acc < 140) return
+      acc = 0
+      const fresh = Array.from({ length: 1 + (Math.random() > 0.6 ? 1 : 0) }, () => ({ id: id++, e: FLOWERS[Math.floor(Math.random() * FLOWERS.length)], x: 4 + Math.random() * 88, s: 16 + Math.random() * 16, dur: 3.6 + Math.random() * 2, sway: (Math.random() - 0.5) * 100 }))
+      setDrops((d) => [...d.slice(-14), ...fresh])
+      setTimeout(() => setDrops((d) => d.filter((x) => !fresh.includes(x))), 6000)
     }
-    onScroll()
     addEventListener('scroll', onScroll, { passive: true })
-    // always-on breeze: a petal blows across every ~1.8s
-    const breeze = setInterval(() => {
-      const mine = id++
-      const d = { id: mine, e: FLOWERS[Math.floor(Math.random() * FLOWERS.length)], x: Math.random() * 100, s: 16 + Math.random() * 18, dur: 7 + Math.random() * 5, sway: 60 + Math.random() * 240 }
-      setDrops((p) => [...p.slice(-14), d])
-      setTimeout(() => setDrops((p) => p.filter((x) => x.id !== mine)), d.dur * 1000 + 200)
-    }, 1800)
-    return () => { removeEventListener('scroll', onScroll); clearInterval(breeze) }
+    return () => removeEventListener('scroll', onScroll)
   }, [])
   return (
-    <div className="bloom" ref={layer} aria-hidden>
-      {SIDE.map((f, i) => <span key={i} data-i={i} style={{ left: `${f.left}%`, fontSize: f.size }}>{f.e}</span>)}
-      {drops.map((d) => <i key={d.id} style={{ left: `${d.x}%`, fontSize: d.s, '--sw': `${d.sway}px`, animationDuration: `${d.dur}s` }}>{d.e}</i>)}
+    <div className="bloom" aria-hidden>
+      {drops.map((d) => <i key={d.id} style={{ left: `min(${d.x}%, calc(100% - ${d.s + 14}px))`, fontSize: d.s, '--sw': `${d.sway}px`, animationDuration: `${d.dur}s` }}>{d.e}</i>)}
     </div>
   )
 }
@@ -104,7 +81,7 @@ export default function App() {
     setOrigin({ x, y })
     const fresh = Array.from({ length: n }, (_, i) => {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.5
-      const d = 80 + Math.random() * Math.min(innerWidth, 800) * 0.55
+      const d = 50 + Math.random() * Math.max(40, Math.min(innerWidth / 2 - 70, 380)) // stay inside the screen
       return { id: pid.current++, e: FLOWERS[(i * 7 + Math.floor(Math.random() * 3)) % FLOWERS.length], dx: Math.cos(a) * d, dy: Math.sin(a) * d * 0.8 - 50, r: (Math.random() - 0.5) * 900, s: 16 + Math.random() * 26, delay: Math.random() * 0.4 }
     })
     setPetals((p) => [...p, ...fresh])
